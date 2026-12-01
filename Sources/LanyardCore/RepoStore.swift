@@ -8,6 +8,8 @@ import Combine
     // Saved by repo path. Repos missing from `order` are new and sort to the top of their section.
     @Published public private(set) var order: [String]
     @Published public private(set) var hidden: Set<String>
+    /// Unpushed commits made with another account's email, by repo id.
+    @Published public private(set) var wrongAuthors: [String: [Commits.Commit]] = [:]
     /// True while a scan runs. The previous list stays on screen meanwhile.
     @Published public private(set) var isScanning = false
 
@@ -46,7 +48,10 @@ import Combine
 
     /// The account that owns this repo on GitHub, when the repo is on a different one.
     public func claimant(for repo: Repo) -> Account? { Repo.claimant(repo.remote, among: settings.accounts) }
-    public var hasVisibleMismatch: Bool { visible.contains { claimant(for: $0) != nil } }
+    /// Something on a visible repo needs attention: wrong owner, or commits made with the wrong email.
+    public var hasVisibleMismatch: Bool {
+        visible.contains { claimant(for: $0) != nil || !(wrongAuthors[$0.id] ?? []).isEmpty }
+    }
 
     /// Scans off the main thread: two git calls per repo would otherwise freeze the panel as it opens.
     public func load() async {
@@ -61,6 +66,34 @@ import Combine
         repos = found.filter { hosts.contains($0.remote.host) }  // other hosts belong to no account
         sortByOrder()
         isScanning = false
+        await checkAuthors()
+    }
+
+    /// Finds unpushed commits made with another account's email, off the main thread.
+    public func checkAuthors(_ only: [Repo]? = nil) async {
+        let jobs = (only ?? repos).compactMap { repo -> (String, URL, String, Set<String>)? in
+            guard let account = account(for: repo) else { return nil }
+            let expected = settings.rawEmail(for: account)
+            return expected.isEmpty ? nil : (repo.id, repo.path, expected, settings.otherEmails(than: account))
+        }
+        let found = await Task.detached(priority: .utility) {
+            jobs.map { ($0.0, Commits.wrongAuthor(at: $0.1, expected: $0.2, others: $0.3)) }
+        }.value
+        for (id, commits) in found { wrongAuthors[id] = commits.isEmpty ? nil : commits }
+    }
+
+    /// Rewrites the wrong-author commits of one repo to its account's name and email.
+    public func fixAuthors(_ repo: Repo) async {
+        guard let account = account(for: repo), let wrong = wrongAuthors[repo.id], !wrong.isEmpty else { return }
+        let name = settings.name(for: account), email = settings.rawEmail(for: account)
+        let path = repo.path
+        do {
+            try await Task.detached { try Commits.fixAuthor(at: path, wrong: wrong, name: name, email: email) }.value
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+        await checkAuthors([repo])
     }
 
     /// Starts a scan without waiting for it.
@@ -79,6 +112,8 @@ import Combine
         if let i = repos.firstIndex(where: { $0.id == repo.id }) {
             repos[i].remote = target
             repos[i].remoteURL = url
+            let moved = repos[i]
+            Task { await checkAuthors([moved]) }  // the right email changed with the account
         }
     }
 

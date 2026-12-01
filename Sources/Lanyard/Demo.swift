@@ -33,7 +33,7 @@ enum Demo {
             repo("design-system", "github.com", "acme-corp", "main"),
             repo("web", "github.com", "acme-corp", "feat/checkout-v2"),
             repo("blog", "github.com", "jane", "main"),
-            repo("storefront", "github-oak", "oak-studio", "main"),
+            wrongAuthorRepo(in: dir),
         ])
         let defaults = UserDefaults(suiteName: "lanyard-demo")!
         defaults.removePersistentDomain(forName: "lanyard-demo")
@@ -47,6 +47,28 @@ enum Demo {
         store.refresh()
         return store
     }
+}
+
+/// A real repo for the demo, on Oak Studio, with one unpushed commit made with the Personal email,
+/// so the wrong-author warning and its Fix can be tried.
+private func wrongAuthorRepo(in dir: URL) -> Repo {
+    let path = dir.appendingPathComponent("storefront")
+    let remote = Remote(host: "github-oak", owner: "oak-studio", name: "storefront")
+    func git(_ args: String...) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        p.arguments = ["-C", path.path, "-c", "user.name=Jane Doe", "-c", "user.email=jane@example.com",
+                       "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"] + args
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        try? p.run()
+        p.waitUntilExit()
+    }
+    try? FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
+    git("init", "-q", "-b", "main")
+    git("remote", "add", "origin", remote.url(overSSH: true))
+    git("commit", "-q", "--allow-empty", "--no-verify", "-m", "Add checkout page")
+    return Repo(path: path, remote: remote, branch: "main")
 }
 
 /// The demo's repos, shared with the background scan.

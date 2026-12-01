@@ -17,6 +17,7 @@ struct RepoRow: View {
     var isHidden = false
     @State private var hovering = false
     @State private var badgeHover = false
+    @State private var fixing = false
     @EnvironmentObject var appearance: Appearance
     @Environment(\.density) private var density
     @Environment(\.isSnapshot) private var isSnapshot
@@ -34,6 +35,14 @@ struct RepoRow: View {
         NSCursor.arrow.set()
         withAnimation(.snappy(duration: 0.32)) { store.move(repo, to: target) }
         if store.error == nil { flash.flash(repo.id) }
+    }
+    private func fixAuthors() {
+        fixing = true
+        Task {
+            await store.fixAuthors(repo)
+            fixing = false
+            if store.error == nil { flash.flash(repo.id) }
+        }
     }
     private func hide(_ on: Bool) { withAnimation(.snappy(duration: 0.32)) { store.setHidden(repo, on) } }
     private func move(_ by: Int) { withAnimation(.snappy(duration: 0.28)) { store.move(repo, by: by) } }
@@ -84,6 +93,16 @@ struct RepoRow: View {
             } else {
                 Text("click to choose an account").foregroundStyle(ink.text)
             }
+        } else if let wrong = store.wrongAuthors[repo.id], let first = wrong.first {
+            HStack(spacing: 6) {
+                Text("\(wrong.count) commit\(wrong.count == 1 ? "" : "s") as \(first.email)").foregroundStyle(ink.warn)
+                    .lineLimit(1).truncationMode(.middle)
+                Button(fixing ? "Fixing…" : "Fix") { fixAuthors() }
+                    .buttonStyle(.plain).font(.mono(10.5, medium: true)).foregroundStyle(ink.text)
+                    .underline()
+                    .disabled(fixing)
+                    .help("Rewrite these unpushed commits to \(store.settings.email(for: account))")
+            }
         } else if let claimant = store.claimant(for: repo) {
             Text("\(repo.remote.owner) belongs on \(claimant.name)").foregroundStyle(ink.warn)
         } else if appearance.showBranch && !repo.branch.isEmpty {
@@ -99,6 +118,9 @@ struct RepoRow: View {
     @ViewBuilder private var menu: some View {
         Menu("Switch To") {
             ForEach(others) { target in Button(target.name) { move(to: target) } }
+        }
+        if let wrong = store.wrongAuthors[repo.id] {
+            Button("Fix Author of \(wrong.count) Commit\(wrong.count == 1 ? "" : "s")") { fixAuthors() }
         }
         Button(isHidden ? "Show" : "Hide") { hide(!isHidden) }
         if !isHidden {

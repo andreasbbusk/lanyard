@@ -18,9 +18,6 @@ struct Palette {
     func lit(_ account: Account) -> Color { led(LEDColor(rawValue: account.color) ?? .white) }
     func led(_ color: LEDColor) -> Color { isDark ? color.onDark : color.onLight }
 
-    /// Neutral marks that aren't about one account, such as the selected sidebar item.
-    var control: Color { isDark ? Color(white: 0.78) : Color(white: 0.2) }
-
     static func make(dark: Bool, glow: Bool) -> Palette {
         dark
             ? Palette(ground: Color(red: 0.055, green: 0.055, blue: 0.063), card: .white.opacity(0.04),
