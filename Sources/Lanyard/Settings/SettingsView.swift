@@ -96,9 +96,6 @@ private struct SidebarItem: View {
                     .frame(width: 18)
                 Text(pane.title).font(.geist(13, medium: selected))
                 Spacer()
-                if selected {
-                    Capsule().fill(ink.control).frame(width: 3, height: 14)
-                }
             }
             .foregroundStyle(selected ? ink.text : ink.muted)
             .padding(.horizontal, 10).frame(height: 32)
