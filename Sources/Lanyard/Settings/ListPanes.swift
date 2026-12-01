@@ -91,6 +91,8 @@ struct ReposPane: View {
 }
 
 struct GeneralPane: View {
+    @State private var shortcut = Shortcut.saved
+    @State private var shortcutTaken = false
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
 
@@ -100,7 +102,18 @@ struct GeneralPane: View {
 
     var body: some View {
         Page(title: "General", subtitle: "Startup and about.") {
-            RowGroup(note: loginError ?? "In the panel: ⌘R rescans, ⌘, opens settings, ⌘Q quits.") {
+            RowGroup(label: "Shortcut", note: shortcutTaken
+                     ? "Another app already uses \(shortcut.label). Pick another."
+                     : "In the panel: ⌘N clones, ⌘R rescans, ⌘, opens settings, ⌘Q quits.") {
+                SettingRow(title: "Open the panel", detail: "From any app") {
+                    Picker("Open the panel", selection: $shortcut) {
+                        ForEach(Shortcut.allCases) { Text($0.label).tag($0) }
+                    }
+                    .labelsHidden().fixedSize()
+                    .onChange(of: shortcut) { _, new in shortcutTaken = !HotKey.shared.apply(new) }
+                }
+            }
+            RowGroup(note: loginError) {
                 SettingRow(title: "Open at login", detail: "Lanyard waits in the menu bar") {
                     Toggle("Open at login", isOn: $openAtLogin).toggleStyle(.switch).labelsHidden()
                         .onChange(of: openAtLogin) { _, on in

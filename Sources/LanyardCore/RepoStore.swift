@@ -110,6 +110,16 @@ import Combine
         }
     }
 
+    /// Where the repo's remote, key and commit identity come from.
+    public func explain(_ repo: Repo) async -> [Diagnosis.Line] {
+        let account = account(for: repo)
+        let expected = account.map { settings.rawEmail(for: $0) } ?? ""
+        let guardOn = settings.guardEnabled
+        return await Task.detached {
+            Diagnosis.explain(repo, account: account, expectedEmail: expected, guardOn: guardOn)
+        }.value
+    }
+
     /// Starts a scan without waiting for it.
     public func refresh() { Task { await load() } }
 

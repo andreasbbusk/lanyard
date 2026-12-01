@@ -55,7 +55,7 @@ struct FitsWindow: ViewModifier {
 
     func attach(_ window: NSWindow, background: Color) {
         self.window = window
-        window.backgroundColor = NSColor(background)  // any gap during a resize matches the panel
+        if !(window is NSPanel) { window.backgroundColor = NSColor(background) }  // the panel keeps clear corners
         if let pending { self.pending = nil; fit(height: pending) }
     }
 }

@@ -18,6 +18,7 @@ struct RepoRow: View {
     @State private var hovering = false
     @State private var badgeHover = false
     @State private var fixing = false
+    @State private var showWhy = false
     @EnvironmentObject var appearance: Appearance
     @Environment(\.density) private var density
     @Environment(\.isSnapshot) private var isSnapshot
@@ -80,6 +81,7 @@ struct RepoRow: View {
         .onHover { hovering = $0 }
         .modifier(Reorderable(repo: repo, enabled: !isHidden && !isSnapshot))
         .contextMenu { if !isSnapshot { menu } }
+        .popover(isPresented: $showWhy, arrowEdge: .leading) { WhyThisAccount(repo: repo) }
     }
 
     /// The second line: branch normally, the flip hint while hovering the letter, a confirmation after a flip.
@@ -127,6 +129,7 @@ struct RepoRow: View {
             Button("Move Up") { move(-1) }
             Button("Move Down") { move(1) }
         }
+        Button("Why This Account?") { showWhy = true }
         Divider()
         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([repo.path]) }
         Button("Open on GitHub") {
@@ -237,4 +240,39 @@ private final class MenuAction: NSObject {
     let run: () -> Void
     init(_ run: @escaping () -> Void) { self.run = run }
     @objc func fire() { run() }
+}
+
+/// Where a repo's remote, key and commit identity come from, read the way git and ssh read them.
+private struct WhyThisAccount: View {
+    @Environment(\.ink) private var ink
+    @EnvironmentObject var store: RepoStore
+    let repo: Repo
+    @State private var lines: [Diagnosis.Line] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(repo.name).font(.geist(14, medium: true)).foregroundStyle(ink.text)
+            if lines.isEmpty {
+                ProgressView().controlSize(.small)
+            }
+            ForEach(lines) { line in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(line.label.uppercased()).font(.mono(9.5, medium: true)).tracking(0.6).foregroundStyle(ink.muted)
+                        if let ok = line.ok {
+                            Circle().fill(ok ? Color.green : ink.warn).frame(width: 6, height: 6)
+                                .accessibilityLabel(ok ? "as expected" : "not as expected")
+                        }
+                    }
+                    Text(line.value).font(.mono(11.5)).foregroundStyle(line.ok == false ? ink.warn : ink.text)
+                        .textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+                    Text(line.source).font(.geist(11)).foregroundStyle(ink.muted).lineLimit(1).truncationMode(.middle)
+                }
+            }
+        }
+        .padding(16)
+        .frame(width: 320, alignment: .leading)
+        .background(ink.ground)
+        .task { lines = await store.explain(repo) }
+    }
 }
