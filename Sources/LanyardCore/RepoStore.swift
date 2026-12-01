@@ -96,6 +96,20 @@ import Combine
         await checkAuthors([repo])
     }
 
+    /// Clones `owner/name` through `account` into `folder`, rescans, and returns the new repo's id.
+    public func clone(_ target: Cloner.Target, as account: Account, into folder: URL) async -> String? {
+        let url = Remote(host: account.host, owner: target.owner, name: target.name).url(overSSH: settings.defaultOverSSH)
+        do {
+            let made = try await Cloner.clone(url: url, name: target.name, into: folder, accountName: account.name)
+            error = nil
+            await load()
+            return made.path
+        } catch {
+            self.error = error.localizedDescription
+            return nil
+        }
+    }
+
     /// Starts a scan without waiting for it.
     public func refresh() { Task { await load() } }
 

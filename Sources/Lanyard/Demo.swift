@@ -7,6 +7,9 @@ enum Demo {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("lanyard-demo-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let settings = Config(global: GitConfig(file: dir.appendingPathComponent("global").path), home: dir.path)
+        // Clones in the demo land in its throwaway folder, never in real code folders.
+        settings.addRoot(dir)
+        for root in Config.defaultRoots { settings.removeRoot(root) }
         // Three accounts: the default (Work), Personal, and a client.
         var work = settings.defaultAccount!
         work.name = "Work"; work.letter = "W"; work.color = "white"; work.owners = ["acme-corp"]
