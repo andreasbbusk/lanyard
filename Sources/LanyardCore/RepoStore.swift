@@ -30,7 +30,7 @@ import Combine
         self.setRemote = setRemote
         order = defaults.stringArray(forKey: "order") ?? []
         hidden = Set(defaults.stringArray(forKey: "hidden") ?? [])
-        // Folders and the personal owner change what the list shows; rescan when settings change.
+        // Folders and accounts change what the list shows; rescan when settings change.
         // One settings change publishes several fields; debounce so it costs one rescan.
         watch = settings.objectWillChange
             .debounce(for: .milliseconds(80), scheduler: DispatchQueue.main)
@@ -41,8 +41,12 @@ import Combine
     public var hiddenRepos: [Repo] { repos.filter { hidden.contains($0.id) } }
 
     /// Owner and account disagree, e.g. a personal-owned repo set to work.
-    public func isMismatch(_ repo: Repo) -> Bool { Repo.mismatch(repo.remote, personalOwner: settings.personalOwner) }
-    public var hasVisibleMismatch: Bool { visible.contains(where: isMismatch) }
+    /// The account the repo is on, by its remote's host.
+    public func account(for repo: Repo) -> Account? { settings.account(for: repo.remote) }
+
+    /// The account that owns this repo on GitHub, when the repo is on a different one.
+    public func claimant(for repo: Repo) -> Account? { Repo.claimant(repo.remote, among: settings.accounts) }
+    public var hasVisibleMismatch: Bool { visible.contains { claimant(for: $0) != nil } }
 
     /// Scans off the main thread: two git calls per repo would otherwise freeze the panel as it opens.
     public func load() async {
@@ -53,7 +57,8 @@ import Combine
         isScanning = true
         let found = await Task.detached(priority: .userInitiated) { scan(roots) }.value
         guard mine == generation else { return }  // a newer scan started; let it win
-        repos = found
+        let hosts = Set(settings.accounts.map(\.host))
+        repos = found.filter { hosts.contains($0.remote.host) }  // other hosts belong to no account
         sortByOrder()
         isScanning = false
     }
@@ -62,9 +67,10 @@ import Combine
     public func refresh() { Task { await load() } }
 
     /// Rewrites the repo's remote and updates it in place, so the row moves at once without a rescan.
-    public func flip(_ repo: Repo) {
-        let target = repo.remote.switched(to: repo.remote.account.other)
-        let url = target.url(workOverSSH: settings.workOverSSH)
+    /// Moves a repo to `account` by rewriting its remote, and updates it in place without a rescan.
+    public func move(_ repo: Repo, to account: Account) {
+        let target = repo.remote.moved(to: account.host)
+        let url = target.url(overSSH: settings.defaultOverSSH)
         guard setRemote(repo, url) else {
             error = "Couldn't switch \(repo.name). Its remote is unchanged."
             return
@@ -84,7 +90,7 @@ import Combine
     /// Moves `id` to just before `target`. Only within one account's section.
     public func move(_ id: String, before target: String) {
         guard id != target, let a = repos.first(where: { $0.id == id }), let b = repos.first(where: { $0.id == target }),
-              a.remote.account == b.remote.account else { return }
+              a.remote.host == b.remote.host else { return }
         var ids = repos.map(\.id)
         ids.removeAll { $0 == id }
         ids.insert(id, at: ids.firstIndex(of: target)!)
@@ -97,7 +103,7 @@ import Combine
     /// and before it when moving up. Only within one account's section.
     public func move(_ id: String, onto target: String) {
         guard id != target, let a = repos.first(where: { $0.id == id }), let b = repos.first(where: { $0.id == target }),
-              a.remote.account == b.remote.account else { return }
+              a.remote.host == b.remote.host else { return }
         var ids = repos.map(\.id)
         guard let from = ids.firstIndex(of: id), let to = ids.firstIndex(of: target) else { return }
         ids.remove(at: from)
@@ -109,7 +115,7 @@ import Combine
 
     /// Swaps a visible repo with its visible neighbour in the same section.
     public func move(_ repo: Repo, by offset: Int) {
-        let section = visible.filter { $0.remote.account == repo.remote.account }
+        let section = visible.filter { $0.remote.host == repo.remote.host }
         guard let i = section.firstIndex(where: { $0.id == repo.id }), section.indices.contains(i + offset) else { return }
         offset < 0 ? move(repo.id, before: section[i - 1].id) : move(section[i + 1].id, before: repo.id)
     }

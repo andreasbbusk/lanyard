@@ -7,19 +7,18 @@ enum ListItem: Identifiable {
 
     var id: String {
         switch self {
-        case .header(let a): "header-\(a.rawValue)"
+        case .header(let a): "header-\(a.id)"
         case .repo(let r, _): r.id
-        case .empty(let a): "empty-\(a.rawValue)"
+        case .empty(let a): "empty-\(a.id)"
         case .hiddenHeader: "hidden-header"
         }
     }
 
-    static let sections: [Account] = [.personal, .work]
-
+    /// One section per account, in the order set in Settings.
     @MainActor static func build(_ store: RepoStore, showHidden: Bool) -> [ListItem] {
         guard !store.repos.isEmpty else { return [] }
-        let shown = sections.flatMap { account -> [ListItem] in
-            let repos = store.visible.filter { $0.remote.account == account }
+        let shown = store.settings.accounts.flatMap { account -> [ListItem] in
+            let repos = store.visible.filter { $0.remote.host == account.host }
             return [.header(account)] + (repos.isEmpty ? [.empty(account)] : repos.map { .repo($0, hidden: false) })
         }
         let tucked = store.hiddenRepos
@@ -47,15 +46,15 @@ struct MenuView: View {
                 switch item {
                 case .header(let account):
                     SectionHeader(account: account, email: store.settings.email(for: account),
-                                  count: store.visible.filter { $0.remote.account == account }.count)
-                        .padding(.top, account == ListItem.sections.first ? 4 : 18).padding(.bottom, 6)
+                                  count: store.visible.filter { $0.remote.host == account.host }.count)
+                        .padding(.top, account.id == store.settings.accounts.first?.id ? 4 : 18).padding(.bottom, 6)
                 case .repo(let repo, let hidden):
                     RepoRow(repo: repo, isHidden: hidden)
                 case .hiddenHeader(let count):
                     HiddenHeader(count: count, expanded: $showHidden)
                         .padding(.top, 14).padding(.bottom, 2)
                 case .empty(let account):
-                    Text("No repos. Flip one to \(account.rawValue.lowercased()) to move it here.")
+                    Text("No repos yet. Switch one to \(account.name) to move it here.")
                         .font(.geist(11.5)).foregroundStyle(ink.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.leading, Row.textInset).padding(.vertical, 8)

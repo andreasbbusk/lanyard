@@ -122,7 +122,7 @@ struct AppMark: View {
             for r in 0..<3 {
                 for c in 0..<3 {
                     let lit = r == c || r + c == 2
-                    let color = !lit ? ink.unlit : (r < 1 || (r == 1 && c == 1) ? ink.personal : ink.work)
+                    let color = !lit ? ink.unlit : (r < 1 || (r == 1 && c == 1) ? ink.led(.amber) : ink.led(.white))
                     ctx.fill(Path(ellipseIn: CGRect(x: 5 + CGFloat(c) * 8, y: 5 + CGFloat(r) * 8, width: 5, height: 5)),
                              with: .color(color))
                 }
@@ -131,7 +131,7 @@ struct AppMark: View {
         .frame(width: 32, height: 32)
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ink.isDark ? Color.black.opacity(0.4) : .white))
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ink.rule))
-        .shadow(color: ink.personal.opacity(ink.glow * 0.6), radius: 6)
+        .shadow(color: ink.led(.amber).opacity(ink.glow * 0.6), radius: 6)
         .accessibilityHidden(true)
     }
 }

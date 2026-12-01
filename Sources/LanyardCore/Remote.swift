@@ -1,35 +1,44 @@
-/// A GitHub `origin` remote, and which account it pushes as.
+/// A GitHub `origin` remote: the host it goes through, which picks the account, and the repo.
 public struct Remote: Equatable, Sendable {
-    public let account: Account
+    /// `github.com`, or an SSH alias such as `github-personal`.
+    public let host: String
     public let owner: String
     public let name: String
 
-    public init(_ account: Account, _ owner: String, _ name: String) {
-        self.account = account; self.owner = owner; self.name = name
+    public init(host: String, owner: String, name: String) {
+        self.host = host; self.owner = owner; self.name = name
     }
 
-    /// Reads `git@github-personal:o/r.git`, `git@github.com:o/r.git` and `https://github.com/o/r(.git)`.
+    /// Reads `git@<host>:o/r(.git)`, `ssh://git@<host>/o/r(.git)` and `https://github.com/o/r(.git)`.
     public init?(_ url: String) {
-        let prefixes: [(String, Account)] = [
-            ("git@github-personal:", .personal), ("git@github.com:", .work), ("https://github.com/", .work),
-        ]
-        guard let (prefix, account) = prefixes.first(where: { url.hasPrefix($0.0) }) else { return nil }
-        var path = String(url.dropFirst(prefix.count))
-        if path.hasSuffix(".git") { path.removeLast(4) }
-        let parts = path.split(separator: "/")
-        guard parts.count == 2 else { return nil }
-        self.init(account, String(parts[0]), String(parts[1]))
+        let host: String, path: Substring
+        if url.hasPrefix("https://github.com/") {
+            host = Account.defaultHost
+            path = url.dropFirst("https://github.com/".count)
+        } else if url.hasPrefix("ssh://git@"), let slash = url.dropFirst(10).firstIndex(of: "/") {
+            host = String(url[url.index(url.startIndex, offsetBy: 10)..<slash])
+            path = url[url.index(after: slash)...]
+        } else if url.hasPrefix("git@"), let colon = url.firstIndex(of: ":") {
+            host = String(url[url.index(url.startIndex, offsetBy: 4)..<colon])
+            path = url[url.index(after: colon)...]
+        } else {
+            return nil
+        }
+        var trimmed = String(path)
+        if trimmed.hasSuffix(".git") { trimmed.removeLast(4) }
+        let parts = trimmed.split(separator: "/")
+        guard !host.isEmpty, parts.count == 2 else { return nil }
+        self.init(host: host, owner: String(parts[0]), name: String(parts[1]))
     }
 
-    /// Personal always goes through the `github-personal` SSH alias. Work uses SSH or HTTPS per the settings.
-    public func url(workOverSSH: Bool) -> String {
-        switch account {
-        case .personal: "git@github-personal:\(owner)/\(name).git"
-        case .work: workOverSSH ? "git@github.com:\(owner)/\(name).git" : "https://github.com/\(owner)/\(name).git"
-        }
+    /// Lanyard's way of writing this remote. The default host can use HTTPS; aliases are always SSH.
+    public func url(overSSH: Bool) -> String {
+        host == Account.defaultHost && !overSSH
+            ? "https://github.com/\(owner)/\(name).git"
+            : "git@\(host):\(owner)/\(name).git"
     }
 
     public var webURL: String { "https://github.com/\(owner)/\(name)" }
 
-    public func switched(to account: Account) -> Remote { Remote(account, owner, name) }
+    public func moved(to host: String) -> Remote { Remote(host: host, owner: owner, name: name) }
 }

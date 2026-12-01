@@ -10,7 +10,12 @@ import LanyardCore
         store.refresh()
         return store
     }()
-    static let appearance = demo ? Appearance(defaults: UserDefaults(suiteName: "lanyard-demo")!) : Appearance()
+    static let appearance: Appearance = {
+        if demo { return Appearance(defaults: UserDefaults(suiteName: "lanyard-demo")!) }
+        let appearance = Appearance()
+        appearance.handOverColors(to: store.settings)
+        return appearance
+    }()
 }
 
 struct LanyardApp: App {
@@ -72,11 +77,15 @@ struct OpenSettingsButton: View {
 enum Main {
     @MainActor static func main() {
         let args = CommandLine.arguments
+        AppState.demo = args.contains("--demo")
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             Snapshot.write(to: args[i + 1])
             exit(Snapshot.fontsRegistered ? 0 : 1)
         }
-        AppState.demo = args.contains("--demo")
+        // Build the shared state, including its one-off migrations, before SwiftUI's first update:
+        // publishing changes while SwiftUI creates the scenes aborts the app.
+        _ = AppState.store
+        _ = AppState.appearance
         LanyardApp.main()
     }
 }

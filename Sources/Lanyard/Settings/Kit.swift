@@ -7,12 +7,22 @@ struct Page<Content: View>: View {
     @Environment(\.ink) private var ink
     let title: String
     let subtitle: String
+    /// A "‹ back" link above the title, for pages inside a page.
+    var back: (label: String, action: () -> Void)?
     @ViewBuilder let content: Content
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 VStack(alignment: .leading, spacing: 5) {
+                    if let back {
+                        Button(action: back.action) {
+                            Label(back.label, systemImage: "chevron.left").font(.geist(12.5)).foregroundStyle(ink.muted)
+                        }
+                        .buttonStyle(.plain)
+                        .keyboardShortcut(.cancelAction)
+                        .padding(.bottom, 6)
+                    }
                     Text(title).font(.geist(22, medium: true)).foregroundStyle(ink.text)
                     Text(subtitle).font(.geist(12.5)).foregroundStyle(ink.muted)
                 }
@@ -94,6 +104,7 @@ struct Field: View {
     let placeholder: String
     @Binding var text: String
     var mono = false
+    var width: CGFloat = 230
     var onSubmit: () -> Void = {}
     @FocusState private var focused: Bool
 
@@ -106,7 +117,7 @@ struct Field: View {
             .focused($focused)
             .onSubmit(onSubmit)
             .padding(.horizontal, 9).padding(.vertical, 5)
-            .frame(width: 230)
+            .frame(width: width)
             .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(ink.raised))
             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .strokeBorder(focused ? Color.accentColor.opacity(0.8) : ink.rule))
@@ -127,5 +138,37 @@ struct Status: View {
             Text(text).font(.geist(12)).foregroundStyle(ok ? ink.text : ink.warn)
                 .multilineTextAlignment(.trailing)
         }
+    }
+}
+
+/// A row of LED colours. Colours other accounts use are dimmed, so a free one is easy to spot.
+struct Swatches: View {
+    @Environment(\.ink) private var ink
+    let selection: String
+    let used: Set<String>
+    let choose: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(LEDColor.allCases) { color in
+                let fill = ink.led(color)
+                let selected = color.rawValue == selection
+                let taken = used.contains(color.rawValue) && !selected
+                Button { choose(color.rawValue) } label: {
+                    Circle().fill(fill)
+                        .frame(width: 18, height: 18)
+                        .shadow(color: fill.opacity(selected ? max(ink.glow * 2, 0.25) : 0), radius: 4)
+                        .padding(3)
+                        .overlay(Circle().strokeBorder(selected ? ink.text : .clear, lineWidth: 1.5))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .opacity(taken ? 0.3 : 1)
+                .help(taken ? "\(color.name) · used by another account" : color.name)
+                .accessibilityLabel(color.name + (taken ? ", used by another account" : ""))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: selection)
     }
 }

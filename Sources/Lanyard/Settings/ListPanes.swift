@@ -60,7 +60,7 @@ struct ReposPane: View {
                 ForEach(Array(store.hiddenRepos.enumerated()), id: \.element.id) { index, repo in
                     if index > 0 { RowRule() }
                     HStack(spacing: 12) {
-                        DotMatrix(account: repo.remote.account, pitch: 2.4)
+                        if let account = store.account(for: repo) { DotMatrix(account: account, pitch: 2.4) }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(repo.name).font(.geist(13)).foregroundStyle(ink.text)
                             Text(repo.remote.owner).font(.mono(10.5)).foregroundStyle(ink.muted)

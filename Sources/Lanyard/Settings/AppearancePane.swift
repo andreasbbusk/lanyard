@@ -21,12 +21,6 @@ struct AppearancePane: View {
                 }
             }
 
-            RowGroup(label: "Colours", note: "Each account keeps its own colour, so the letter and its colour both tell them apart.") {
-                SettingRow(title: "Personal") { Swatches(selection: $appearance.personalColor, taken: appearance.workColor) }
-                RowRule()
-                SettingRow(title: "Work") { Swatches(selection: $appearance.workColor, taken: appearance.personalColor) }
-            }
-
             RowGroup(label: "Panel") {
                 SettingRow(title: "Density") {
                     Picker("Density", selection: $appearance.density) {
@@ -52,37 +46,6 @@ struct AppearancePane: View {
     }
 }
 
-/// A row of LED colours. The other account's colour is taken, so the two always differ.
-private struct Swatches: View {
-    @Environment(\.ink) private var ink
-    @Binding var selection: LEDColor
-    let taken: LEDColor
-
-    var body: some View {
-        HStack(spacing: 10) {
-            ForEach(LEDColor.allCases) { color in
-                let fill = ink.isDark ? color.onDark : color.onLight
-                let selected = color == selection
-                Button { selection = color } label: {
-                    Circle().fill(fill)
-                        .frame(width: 18, height: 18)
-                        .shadow(color: fill.opacity(selected ? max(ink.glow * 2, 0.25) : 0), radius: 4)
-                        .padding(3)
-                        .overlay(Circle().strokeBorder(selected ? ink.text : .clear, lineWidth: 1.5))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .disabled(color == taken)
-                .opacity(color == taken ? 0.22 : 1)
-                .help(color == taken ? "\(color.name) is the other account's colour" : color.name)
-                .accessibilityLabel(color.name)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        .animation(.easeOut(duration: 0.15), value: selection)
-    }
-}
-
 /// A slice of the panel, drawn with the current settings.
 private struct PanelPreview: View {
     @Environment(\.ink) private var ink
@@ -93,16 +56,16 @@ private struct PanelPreview: View {
 
     /// Your first repo in each section, or a stand-in when the section is empty.
     private func example(_ account: Account) -> (name: String, branch: String) {
-        if let repo = store.visible.first(where: { $0.remote.account == account }) {
+        if let repo = store.visible.first(where: { $0.remote.host == account.host }) {
             return (repo.name, repo.branch.isEmpty ? "main" : repo.branch)
         }
-        return account == .personal ? ("side-project", "main") : ("company-app", "main")
+        return (account.isDefault ? "company-app" : "side-project", "main")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: density == .compact ? 2 : 6) {
-            ForEach(Account.allCases.reversed(), id: \.self) { account in
-                header(account, config.email(for: account)).padding(.top, account == .work ? 10 : 0)
+            ForEach(Array(config.accounts.prefix(2).enumerated()), id: \.element.id) { index, account in
+                header(account, config.email(for: account)).padding(.top, index > 0 ? 10 : 0)
                 let sample = example(account)
                 row(sample.name, sample.branch, account)
             }
@@ -118,7 +81,7 @@ private struct PanelPreview: View {
 
     private func header(_ account: Account, _ email: String) -> some View {
         HStack(spacing: 6) {
-            Text(account.rawValue.uppercased()).foregroundStyle(ink.lit(account))
+            Text(account.name.uppercased()).foregroundStyle(ink.lit(account))
             if appearance.showEmails { Text(email).foregroundStyle(ink.muted) }
         }
         .font(.mono(10.5, medium: true)).tracking(0.6)

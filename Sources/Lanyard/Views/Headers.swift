@@ -11,7 +11,7 @@ struct SectionHeader: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(account.rawValue.uppercased()).foregroundStyle(ink.lit(account))
+            Text(account.name.uppercased()).foregroundStyle(ink.lit(account))
             if appearance.showEmails {
                 Text(email).foregroundStyle(ink.muted).lineLimit(1).truncationMode(.middle)
             }

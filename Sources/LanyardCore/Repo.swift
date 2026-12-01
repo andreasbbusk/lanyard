@@ -9,17 +9,17 @@ public struct Repo: Identifiable, Sendable {
 
     public init(path: URL, remote: Remote, branch: String, remoteURL: String? = nil) {
         self.path = path; self.remote = remote; self.branch = branch
-        self.remoteURL = remoteURL ?? remote.url(workOverSSH: false)
+        self.remoteURL = remoteURL ?? remote.url(overSSH: true)
     }
 
     /// The folder path. Saved order and hidden state are keyed by it.
     public var id: String { path.path }
     public var name: String { path.lastPathComponent }
 
-    /// Owner and account disagree, e.g. a personal-owned repo set to work.
-    /// Without a configured personal owner there is nothing to compare against.
-    public static func mismatch(_ remote: Remote, personalOwner: String?) -> Bool {
-        guard let personalOwner else { return false }
-        return (remote.owner.lowercased() == personalOwner.lowercased()) != (remote.account == .personal)
+    /// The account that claims this repo's owner, when it isn't the account the repo is on.
+    /// nil when no account claims the owner, or the right one does.
+    public static func claimant(_ remote: Remote, among accounts: [Account]) -> Account? {
+        guard let claimant = accounts.first(where: { $0.owns(remote.owner) }), claimant.host != remote.host else { return nil }
+        return claimant
     }
 }

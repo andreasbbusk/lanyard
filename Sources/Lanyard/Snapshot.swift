@@ -10,12 +10,12 @@ enum Snapshot {
     }
 
     @MainActor static func write(to prefix: String) {
-        let store = RepoStore(settings: Config())
+        let store = AppState.demo ? Demo.store() : RepoStore(settings: Config())
         var done = false
         Task { await store.load(); done = true }
         while !done { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
         let panel = ImageRenderer(content: MenuView().environment(\.isSnapshot, true).modifier(Themed())
-            .environmentObject(store).environmentObject(store.settings).environmentObject(Appearance()))
+            .environmentObject(store).environmentObject(store.settings).environmentObject(AppState.appearance))
         panel.scale = 2
         save(panel.nsImage, "\(prefix).png")
 
@@ -28,9 +28,10 @@ enum Snapshot {
 
         // The flip hint: each letter as it looks while hovered, with the other letter showing through.
         let hint = ImageRenderer(content: HStack(spacing: 16) {
-            ForEach(Account.allCases, id: \.self) { a in
+            let accounts = store.settings.accounts
+            ForEach(accounts) { a in
                 DotMatrix(account: a)
-                DotMatrix(account: a, bloom: 0.7, ghost: a.other)
+                DotMatrix(account: a, bloom: 0.7, ghost: accounts.first { $0.id != a.id })
             }
         }.padding(12).background(Palette.standard.ground))
         hint.scale = 4

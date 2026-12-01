@@ -42,6 +42,6 @@ struct DotMatrix: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("\(account.rawValue) account")
+        .accessibilityLabel("\(account.name) account")
     }
 }

@@ -6,24 +6,34 @@ enum Demo {
     @MainActor static func store() -> RepoStore {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("lanyard-demo-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let settings = Config(
-            global: GitConfig(file: dir.appendingPathComponent("global").path),
-            personal: GitConfig(file: dir.appendingPathComponent("personal").path)
-        )
-        settings.setPersonalOwner("jane")
-        settings.setPersonalIdentity(name: "Jane Doe", email: "jane@example.com")
-        settings.setWorkIdentity(name: "Jane Doe", email: "jane.doe@acme.test")
+        let settings = Config(global: GitConfig(file: dir.appendingPathComponent("global").path), home: dir.path)
+        // Three accounts: the default (Work), Personal, and a client.
+        var work = settings.defaultAccount!
+        work.name = "Work"; work.letter = "W"; work.color = "white"; work.owners = ["acme-corp"]
+        settings.save(work)
+        let personal = Account(id: "personal", name: "Personal", letter: "P", color: "amber", host: "github-personal",
+                               owners: ["jane"], identityFile: settings.identityPath(for: "personal"))
+        let client = Account(id: "oak", name: "Oak Studio", letter: "O", color: "green", host: "github-oak",
+                             owners: ["oak-studio"], identityFile: settings.identityPath(for: "oak"))
+        settings.save(personal)
+        settings.save(client)
+        settings.move(settings.account(id: "personal")!, by: -1)
+        settings.move(settings.account(id: "personal")!, by: -1)
+        settings.setIdentity(settings.defaultAccount!, name: "Jane Doe", email: "jane.doe@acme.test")
+        settings.setIdentity(personal, name: "Jane Doe", email: "jane@example.com")
+        settings.setIdentity(client, name: "Jane Doe", email: "jane@oak.studio")
 
-        func repo(_ name: String, _ account: Account, _ owner: String, _ branch: String) -> Repo {
-            Repo(path: URL(fileURLWithPath: "/demo/" + name), remote: Remote(account, owner, name), branch: branch)
+        func repo(_ name: String, _ host: String, _ owner: String, _ branch: String) -> Repo {
+            Repo(path: URL(fileURLWithPath: "/demo/" + name), remote: Remote(host: host, owner: owner, name: name), branch: branch)
         }
         let repos = DemoRepos([
-            repo("dotfiles", .personal, "jane", "main"),
-            repo("garden-planner", .personal, "jane", "feat/frost-dates"),
-            repo("api", .work, "acme-corp", "fix/rate-limit-headers"),
-            repo("design-system", .work, "acme-corp", "main"),
-            repo("web", .work, "acme-corp", "feat/checkout-v2"),
-            repo("blog", .work, "jane", "main"),
+            repo("dotfiles", "github-personal", "jane", "main"),
+            repo("garden-planner", "github-personal", "jane", "feat/frost-dates"),
+            repo("api", "github.com", "acme-corp", "fix/rate-limit-headers"),
+            repo("design-system", "github.com", "acme-corp", "main"),
+            repo("web", "github.com", "acme-corp", "feat/checkout-v2"),
+            repo("blog", "github.com", "jane", "main"),
+            repo("storefront", "github-oak", "oak-studio", "main"),
         ])
         let defaults = UserDefaults(suiteName: "lanyard-demo")!
         defaults.removePersistentDomain(forName: "lanyard-demo")

@@ -11,31 +11,31 @@ struct Palette {
     var muted: Color
     var unlit: Color        // LED off
     var warn: Color         // owner mismatch, errors
-    var work: Color
-    var personal: Color
     var glow: Double        // LED bloom strength, 0 = off
     var isDark: Bool
 
-    func lit(_ account: Account) -> Color { account == .work ? work : personal }
+    /// The colour an account's letter lights up in.
+    func lit(_ account: Account) -> Color { led(LEDColor(rawValue: account.color) ?? .white) }
+    func led(_ color: LEDColor) -> Color { isDark ? color.onDark : color.onLight }
 
     /// Neutral marks that aren't about one account, such as the selected sidebar item.
     var control: Color { isDark ? Color(white: 0.78) : Color(white: 0.2) }
 
-    static func make(dark: Bool, work: LEDColor, personal: LEDColor, glow: Bool) -> Palette {
+    static func make(dark: Bool, glow: Bool) -> Palette {
         dark
             ? Palette(ground: Color(red: 0.055, green: 0.055, blue: 0.063), card: .white.opacity(0.04),
                       raised: .white.opacity(0.045), rule: .white.opacity(0.08), text: Color(white: 0.93),
                       muted: Color(white: 0.56), unlit: .white.opacity(0.12),
                       warn: Color(red: 1.0, green: 0.36, blue: 0.31),
-                      work: work.onDark, personal: personal.onDark, glow: glow ? 0.35 : 0, isDark: true)
+                      glow: glow ? 0.35 : 0, isDark: true)
             : Palette(ground: Color(red: 0.957, green: 0.949, blue: 0.933), card: .white,
                       raised: .black.opacity(0.045), rule: .black.opacity(0.08), text: Color(white: 0.09),
                       muted: Color(white: 0.42), unlit: .black.opacity(0.08),
                       warn: Color(red: 0.82, green: 0.18, blue: 0.13),
-                      work: work.onLight, personal: personal.onLight, glow: glow ? 0.22 : 0, isDark: false)
+                      glow: glow ? 0.22 : 0, isDark: false)
     }
 
-    static let standard = make(dark: true, work: .white, personal: .amber, glow: true)
+    static let standard = make(dark: true, glow: true)
 }
 
 /// The LED colours an account can light up in. Each has a dark- and a light-ground version.
@@ -85,8 +85,6 @@ enum Density: String, CaseIterable, Identifiable {
 @MainActor final class Appearance: ObservableObject {
     private let defaults: UserDefaults
     @Published var theme: Theme { didSet { defaults.set(theme.rawValue, forKey: "theme") } }
-    @Published var workColor: LEDColor { didSet { defaults.set(workColor.rawValue, forKey: "workColor") } }
-    @Published var personalColor: LEDColor { didSet { defaults.set(personalColor.rawValue, forKey: "personalColor") } }
     @Published var glow: Bool { didSet { defaults.set(glow, forKey: "glow") } }
     @Published var density: Density { didSet { defaults.set(density.rawValue, forKey: "density") } }
     @Published var showBranch: Bool { didSet { defaults.set(showBranch, forKey: "showBranch") } }
@@ -95,16 +93,24 @@ enum Density: String, CaseIterable, Identifiable {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         theme = Theme(rawValue: defaults.string(forKey: "theme") ?? "") ?? .dark
-        workColor = LEDColor(rawValue: defaults.string(forKey: "workColor") ?? "") ?? .white
-        personalColor = LEDColor(rawValue: defaults.string(forKey: "personalColor") ?? "") ?? .amber
         glow = defaults.object(forKey: "glow") as? Bool ?? true
         density = Density(rawValue: defaults.string(forKey: "density") ?? "") ?? .comfortable
         showBranch = defaults.object(forKey: "showBranch") as? Bool ?? true
         showEmails = defaults.object(forKey: "showEmails") as? Bool ?? true
     }
 
+    /// Colours used to be per Mac; they now belong to accounts in git config. Hands the old choice over once.
+    func handOverColors(to config: Config) {
+        for (key, id) in [("workColor", "work"), ("personalColor", "personal")] {
+            guard let color = defaults.string(forKey: key), var account = config.account(id: id) else { continue }
+            account.color = color
+            config.save(account)
+            defaults.removeObject(forKey: key)
+        }
+    }
+
     func reset() {
-        theme = .dark; workColor = .white; personalColor = .amber
+        theme = .dark
         glow = true; density = .comfortable; showBranch = true; showEmails = true
     }
 
@@ -114,7 +120,7 @@ enum Density: String, CaseIterable, Identifiable {
     }
 
     func palette(system: ColorScheme) -> Palette {
-        .make(dark: scheme(system: system) == .dark, work: workColor, personal: personalColor, glow: glow)
+        .make(dark: scheme(system: system) == .dark, glow: glow)
     }
 }
 
