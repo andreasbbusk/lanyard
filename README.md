@@ -65,6 +65,14 @@ Then add each other account in **Settings › Accounts › Add Account…**. Giv
 
 From a terminal, `git remote -v && git config --show-origin user.email` shows the same thing for the current repo.
 
+## Coding agents
+
+`skills/lanyard` is an agent skill. It teaches Claude Code, and other agents that read `SKILL.md` skills, to clone onto the right account, move a repo, read a blocked commit or a failed push, and fix wrong-email commits, all by the remote rather than by switching accounts. Link it into your skills folder, so `git pull` keeps it current:
+
+```sh
+mkdir -p ~/.claude/skills && ln -s ~/Developer/lanyard/skills/lanyard ~/.claude/skills/lanyard
+```
+
 ## Settings
 
 Open them from the panel's **Settings…** button or ⌘, while the panel is open.
@@ -110,13 +118,14 @@ swift test                  # unit tests
 | `Tests/LanyardCoreTests` | Swift Testing suites. They use throwaway config files, home folders and repos, never your own. |
 | `Support` | `Info.plist` and the bundled fonts. |
 | `scripts` | Setup, the app build and the commit guard. |
+| `skills/lanyard` | The agent skill. |
 
 `Lanyard --snapshot <prefix>` renders the panel to `<prefix>.png`, for checking a design change without opening the menu bar. `Lanyard --demo` runs on made-up repos, for screenshots like the one above.
 
 ## Uninstall
 
 ```sh
-rm -rf ~/Applications/Lanyard.app
+rm -rf ~/Applications/Lanyard.app ~/.claude/skills/lanyard
 git config --global --unset hook.account-guard.command
 git config --global --unset hook.account-guard.event
 for id in $(git config --global --get-all lanyard.account); do git config --global --remove-section "lanyard-account.$id"; done
