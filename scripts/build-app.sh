@@ -14,6 +14,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Lanyard"
 cp Support/Info.plist "$APP/Contents/Info.plist"
 cp -R Support/Fonts "$APP/Contents/Resources/"
+cp Support/AppIcon.icns "$APP/Contents/Resources/"
 cp scripts/commit-guard.sh "$APP/Contents/Resources/"  # the guard Settings turns on when none is configured
 codesign --force -s - "$APP"
 

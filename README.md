@@ -116,8 +116,8 @@ swift test                  # unit tests
 | `Sources/LanyardCore` | Everything that isn't drawing: accounts and git config (`Config`), account setup, remotes, scanning, cloning, wrong-author commits, diagnosis, and `RepoStore`. |
 | `Sources/Lanyard` | The app: the menu bar item, panel and settings window (AppKit hosting SwiftUI), the global hotkey, `Theme/`, `Views/` and `Settings/`. |
 | `Tests/LanyardCoreTests` | Swift Testing suites. They use throwaway config files, home folders and repos, never your own. |
-| `Support` | `Info.plist` and the bundled fonts. |
-| `scripts` | Setup, the app build and the commit guard. |
+| `Support` | `Info.plist`, the app icon and the bundled fonts. |
+| `scripts` | Setup, the app build, the commit guard and the app icon (`make-icon.swift`). |
 | `skills/lanyard` | The agent skill. |
 
 `Lanyard --snapshot <prefix>` renders the panel to `<prefix>.png`, for checking a design change without opening the menu bar. `Lanyard --demo` runs on made-up repos, for screenshots like the one above.
