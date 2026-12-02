@@ -1,9 +1,11 @@
-// Draws the app icon, the menu bar's 3×3 dot grid lit on Lanyard's dark ground, into Support/AppIcon.icns.
+// Draws the app icon, an amber LED "L" on Lanyard's dark ground, into Support/AppIcon.icns.
 // Run from the repo root after changing the design: swift scripts/make-icon.swift
 import AppKit
 
 let ground = NSColor(red: 0.055, green: 0.055, blue: 0.063, alpha: 1)   // Palette dark ground
-let led = NSColor(red: 0.86, green: 0.92, blue: 0.97, alpha: 1)        // the Mono LED
+let amber = NSColor(red: 1.0, green: 0.69, blue: 0.13, alpha: 1)       // LEDColor.amber
+let unlit = NSColor.white.withAlphaComponent(0.07)
+let glyph = ["#....", "#....", "#....", "#....", "#....", "#....", "#####"]  // LEDFont's "L"
 
 func png(_ px: Int) -> Data {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8,
@@ -12,19 +14,21 @@ func png(_ px: Int) -> Data {
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
     let s = CGFloat(px) / 1024  // drawn on Apple's 1024 grid: an 824 body with a 100 margin
-    let body = NSRect(x: 100 * s, y: 100 * s, width: 824 * s, height: 824 * s)
     ground.setFill()
-    NSBezierPath(roundedRect: body, xRadius: 185 * s, yRadius: 185 * s).fill()
-    let dot = 128 * s, step = 200 * s, origin = 512 * s - step - dot / 2
-    for r in 0..<3 {
-        for c in 0..<3 {
-            let lit = r == c || r + c == 2  // the same X the menu bar draws at full strength
-            let shadow = NSShadow()
-            shadow.shadowColor = lit ? led.withAlphaComponent(0.6) : .clear
-            shadow.shadowBlurRadius = 48 * s
-            shadow.set()
-            led.withAlphaComponent(lit ? 1 : 0.18).setFill()
-            NSBezierPath(ovalIn: NSRect(x: origin + CGFloat(c) * step, y: origin + CGFloat(r) * step,
+    NSBezierPath(roundedRect: NSRect(x: 100 * s, y: 100 * s, width: 824 * s, height: 824 * s),
+                 xRadius: 185 * s, yRadius: 185 * s).fill()
+    let pitch = 92 * s, dot = pitch * 0.8
+    let left = 512 * s - pitch * 2.5, top = 512 * s + pitch * 3.5
+    for (r, row) in glyph.enumerated() {
+        for (c, cell) in row.enumerated() {
+            let on = cell == "#"
+            let bloom = NSShadow()
+            bloom.shadowColor = on ? amber.withAlphaComponent(0.7) : .clear
+            bloom.shadowBlurRadius = pitch * 0.6
+            bloom.set()
+            (on ? amber : unlit).setFill()
+            NSBezierPath(ovalIn: NSRect(x: left + CGFloat(c) * pitch + (pitch - dot) / 2,
+                                        y: top - CGFloat(r + 1) * pitch + (pitch - dot) / 2,
                                         width: dot, height: dot)).fill()
         }
     }
